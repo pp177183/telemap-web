@@ -12,18 +12,44 @@ export const CloudSetupModal: React.FC<CloudSetupModalProps> = ({ onClose, onCon
     const [error, setError] = useState('');
     const [isConnecting, setIsConnecting] = useState(false);
 
+    const relaxedJsonParse = (str: string) => {
+        try {
+            // First try standard parse
+            return JSON.parse(str);
+        } catch (e) {
+            // Attempt to fix common JS Object syntax (keys without quotes)
+            try {
+                let fixed = str;
+                // 1. Quote keys that are unquoted (e.g. apiKey: -> "apiKey":)
+                fixed = fixed.replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":');
+                // 2. Remove trailing commas (e.g. "val", } -> "val" })
+                fixed = fixed.replace(/,(\s*})/g, '$1');
+                // 3. Convert single quoted values to double quotes
+                fixed = fixed.replace(/:\s*'([^']+)'/g, ': "$1"');
+                
+                return JSON.parse(fixed);
+            } catch (e2) {
+                // If it fails, throw original or new error
+                throw new Error("Formato inválido. Asegúrate de copiar todo el bloque {...}");
+            }
+        }
+    };
+
     const handleConnect = async () => {
         setError('');
         setIsConnecting(true);
 
         try {
-            // Try to parse JSON
+            if (!configJson.trim()) {
+                throw new Error("El campo está vacío.");
+            }
+
             let config;
             try {
-                config = JSON.parse(configJson);
+                config = relaxedJsonParse(configJson);
             } catch (e) {
-                // If user pasted just keys or weird format, fail
-                throw new Error("El formato no es JSON válido. Asegúrate de copiar todo el objeto de configuración.");
+                console.error(e);
+                throw new Error("No se pudo leer la configuración. Asegúrate de copiar el objeto completo (incluyendo llaves { }).");
             }
 
             if (!config.apiKey || !config.databaseURL) {
@@ -38,7 +64,7 @@ export const CloudSetupModal: React.FC<CloudSetupModalProps> = ({ onClose, onCon
                 onConnected();
                 onClose();
             } else {
-                throw new Error("No se pudo iniciar Firebase. Revisa la consola.");
+                throw new Error("No se pudo iniciar Firebase. Revisa la consola (F12).");
             }
         } catch (err: any) {
             setError(err.message || "Error de conexión");
@@ -67,21 +93,25 @@ export const CloudSetupModal: React.FC<CloudSetupModalProps> = ({ onClose, onCon
                             ¿Cómo configurar la nube?
                         </h3>
                         <ol className="list-decimal pl-4 space-y-1.5 opacity-90">
-                            <li>Ve a <a href="https://console.firebase.google.com/" target="_blank" className="underline font-semibold">Firebase Console</a> y crea un proyecto (Gratis).</li>
-                            <li>En el menú lateral, elige <strong>Realtime Database</strong> y créala en "Modo de prueba".</li>
-                            <li>Ve a Configuración del Proyecto (rueda dentada) &gt; General.</li>
-                            <li>Baja hasta "Tus aplicaciones", selecciona Web (icono &lt;/&gt;).</li>
-                            <li>Copia el objeto <code>firebaseConfig</code> (solo lo que está entre llaves <code>{`{...}`}</code>).</li>
+                            <li>Ve a <a href="https://console.firebase.google.com/" target="_blank" className="underline font-semibold">Firebase Console</a> y crea un proyecto.</li>
+                            <li>Crea una <strong>Realtime Database</strong> en modo prueba.</li>
+                            <li>Ve a Configuración del Proyecto {'>'} General {'>'} Tus aplicaciones (Web).</li>
+                            <li>Copia el código de <code>const firebaseConfig = {'{...}'};</code></li>
+                            <li>Pega aquí <strong>solo lo que está dentro de las llaves</strong>.</li>
                         </ol>
                     </div>
 
                     <div className="space-y-2">
-                        <label className="text-sm font-medium text-slate-700">Configuración Firebase (JSON)</label>
+                        <label className="text-sm font-medium text-slate-700">Configuración Firebase</label>
                         <textarea
                             value={configJson}
                             onChange={(e) => setConfigJson(e.target.value)}
-                            className="w-full h-32 p-3 rounded-lg border border-slate-300 font-mono text-xs focus:ring-2 focus:ring-indigo-500 outline-none resize-none"
-                            placeholder='{ "apiKey": "AIza...", "authDomain": "...", "databaseURL": "...", ... }'
+                            className="w-full h-40 p-3 rounded-lg border border-slate-300 font-mono text-xs focus:ring-2 focus:ring-indigo-500 outline-none resize-none"
+                            placeholder={`{
+  apiKey: "AIza...",
+  authDomain: "...",
+  databaseURL: "..."
+}`}
                         />
                     </div>
 
