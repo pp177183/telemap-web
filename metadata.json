@@ -1,0 +1,7 @@
+{
+  "name": "Copy of Base Datos Emplazamientos Red Fija",
+  "description": "A comprehensive dashboard for searching and managing telecommunication infrastructure sites, featuring internal inventory search and AI-powered global discovery.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}
