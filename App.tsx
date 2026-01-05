@@ -5,14 +5,15 @@ import { AIDiscovery } from './components/AIDiscovery';
 import { SiteDetailModal } from './components/SiteDetailModal';
 import { AnalyticsDashboard } from './components/AnalyticsDashboard';
 import { UserManagementModal } from './components/UserManagementModal';
+import { CloudSetupModal } from './components/CloudSetupModal';
 import { TelecomSite, ViewMode } from './types';
 import { MOCK_SITES, MOCK_SECONDARY_SITES } from './constants';
-import { LayoutGrid, Globe, LogOut, Radio, BarChart3, Network, Zap, Users } from 'lucide-react';
+import { LayoutGrid, Globe, LogOut, Radio, BarChart3, Network, Zap, Users, Cloud, CloudOff } from 'lucide-react';
+import { cloudService } from './services/cloud';
 
 const App: React.FC = () => {
-  // --- STATE INITIALIZATION WITH PERSISTENCE ---
+  // --- STATE INITIALIZATION ---
   
-  // 1. Session Persistence
   const [isLoggedIn, setIsLoggedIn] = useState(() => {
     const saved = localStorage.getItem('telemap_auth');
     return saved === 'true';
@@ -21,53 +22,113 @@ const App: React.FC = () => {
   const [viewMode, setViewMode] = useState<ViewMode>('INVENTORY');
   const [selectedSite, setSelectedSite] = useState<TelecomSite | null>(null);
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
+  const [isCloudModalOpen, setIsCloudModalOpen] = useState(false);
   
-  // 2. Sites Persistence
+  // Cloud State
+  const [isCloudConnected, setIsCloudConnected] = useState(false);
+
+  // Data States
   const [sites, setSites] = useState<TelecomSite[]>(() => {
     const saved = localStorage.getItem('telemap_sites');
     try {
         return saved ? JSON.parse(saved) : MOCK_SITES;
     } catch (e) {
-        console.error("Failed to load sites", e);
         return MOCK_SITES;
     }
   });
 
-  // 3. Secondary Sites Persistence
   const [secondarySites, setSecondarySites] = useState<TelecomSite[]>(() => {
     const saved = localStorage.getItem('telemap_secondary_sites');
     try {
         return saved ? JSON.parse(saved) : MOCK_SECONDARY_SITES;
     } catch (e) {
-        console.error("Failed to load secondary sites", e);
         return MOCK_SECONDARY_SITES;
     }
   });
 
   // --- PERSISTENCE EFFECTS ---
-  // These run whenever the data changes to save it to the browser
 
   useEffect(() => {
     localStorage.setItem('telemap_auth', String(isLoggedIn));
   }, [isLoggedIn]);
 
+  // Local persistence only if NOT connected to cloud (Cloud overrides local)
   useEffect(() => {
-    localStorage.setItem('telemap_sites', JSON.stringify(sites));
-  }, [sites]);
+    if (!isCloudConnected) {
+        localStorage.setItem('telemap_sites', JSON.stringify(sites));
+    }
+  }, [sites, isCloudConnected]);
 
   useEffect(() => {
-    localStorage.setItem('telemap_secondary_sites', JSON.stringify(secondarySites));
-  }, [secondarySites]);
+    if (!isCloudConnected) {
+        localStorage.setItem('telemap_secondary_sites', JSON.stringify(secondarySites));
+    }
+  }, [secondarySites, isCloudConnected]);
 
+  // --- CLOUD INITIALIZATION ---
+  useEffect(() => {
+      const savedConfig = localStorage.getItem('telemap_firebase_config');
+      if (savedConfig) {
+          try {
+              const config = JSON.parse(savedConfig);
+              const success = cloudService.initialize(config);
+              if (success) {
+                  setIsCloudConnected(true);
+                  // Setup listeners
+                  cloudService.subscribeToSites((cloudSites) => {
+                      if (cloudSites && cloudSites.length > 0) setSites(cloudSites);
+                  });
+                  cloudService.subscribeToSecondarySites((cloudSites) => {
+                      if (cloudSites && cloudSites.length > 0) setSecondarySites(cloudSites);
+                  });
+              }
+          } catch (e) {
+              console.error("Failed to auto-connect cloud", e);
+          }
+      }
+  }, []);
 
-  // --- HANDLERS ---
+  const handleCloudConnected = () => {
+      setIsCloudConnected(true);
+      // Immediately subscribe
+      cloudService.subscribeToSites((cloudSites) => {
+          if (cloudSites.length > 0) {
+              setSites(cloudSites); 
+          } else {
+              // If cloud is empty, upload local
+              cloudService.overrideSites(sites);
+          }
+      });
+      cloudService.subscribeToSecondarySites((cloudSites) => {
+          if (cloudSites.length > 0) {
+              setSecondarySites(cloudSites);
+          } else {
+              cloudService.overrideSecondarySites(secondarySites);
+          }
+      });
+      // Users are handled in UserManagementModal
+  };
+
+  const handleDisconnectCloud = () => {
+      if (confirm("¿Desconectar de la nube? Volverás a usar los datos locales.")) {
+          cloudService.disconnect();
+          setIsCloudConnected(false);
+          localStorage.removeItem('telemap_firebase_config');
+          window.location.reload(); // Simple refresh to clear state cleanly
+      }
+  };
+
+  // --- DATA HANDLERS ---
 
   const handleClearAll = () => {
     if (window.confirm('Are you sure you want to delete all sites? This cannot be undone.')) {
+        const empty: TelecomSite[] = [];
         if (viewMode === 'SECONDARY_NODES') {
-            setSecondarySites([]);
+            setSecondarySites(empty);
+            if (isCloudConnected) cloudService.overrideSecondarySites(empty);
         } else {
-            setSites([]);
+            setSites(empty);
+            if (isCloudConnected) cloudService.overrideSites(empty);
         }
         setSelectedSite(null);
     }
@@ -76,25 +137,38 @@ const App: React.FC = () => {
   const handleImportSites = (newSites: TelecomSite[]) => {
     if (viewMode === 'SECONDARY_NODES') {
         setSecondarySites(newSites);
+        if (isCloudConnected) cloudService.overrideSecondarySites(newSites);
     } else {
         setSites(newSites);
+        if (isCloudConnected) cloudService.overrideSites(newSites);
     }
     alert(`Successfully imported ${newSites.length} sites.`);
   };
 
   const handleUpdateSite = (updatedSite: TelecomSite) => {
-    // Try to update in main list
-    setSites(prev => {
+    // Optimistic update
+    const updater = (prev: TelecomSite[]) => {
         const exists = prev.some(s => s.id === updatedSite.id);
         if (exists) return prev.map(s => s.id === updatedSite.id ? updatedSite : s);
-        return prev;
-    });
-    // Try to update in secondary list
-    setSecondarySites(prev => {
-        const exists = prev.some(s => s.id === updatedSite.id);
-        if (exists) return prev.map(s => s.id === updatedSite.id ? updatedSite : s);
-        return prev;
-    });
+        return [...prev, updatedSite]; // Should theoretically be add, but this handles simple updates
+    };
+
+    // If cloud is connected, send there
+    if (isCloudConnected) {
+        if (viewMode === 'SECONDARY_NODES') {
+             cloudService.saveSecondarySite(updatedSite);
+        } else {
+             cloudService.saveSite(updatedSite);
+        }
+    }
+
+    // Local state update (for immediate UI feedback if offline or latency)
+    if (viewMode === 'SECONDARY_NODES') {
+        setSecondarySites(prev => updater(prev));
+    } else {
+        setSites(prev => updater(prev));
+    }
+    
     setSelectedSite(updatedSite);
   };
 
@@ -182,6 +256,15 @@ const App: React.FC = () => {
             </nav>
 
             <div className="h-8 w-px bg-slate-200 mx-2 hidden sm:block"></div>
+            
+            {/* Cloud Toggle */}
+            <button 
+                onClick={() => isCloudConnected ? handleDisconnectCloud() : setIsCloudModalOpen(true)}
+                className={`p-2.5 rounded-xl transition-colors ${isCloudConnected ? 'bg-indigo-100 text-indigo-700 hover:bg-red-100 hover:text-red-600' : 'text-slate-400 hover:bg-slate-100'}`}
+                title={isCloudConnected ? "Conectado a la Nube (Click para desconectar)" : "Modo Local (Click para conectar a Nube)"}
+            >
+                {isCloudConnected ? <Cloud className="w-5 h-5" /> : <CloudOff className="w-5 h-5" />}
+            </button>
 
             <button 
               onClick={() => setIsLoggedIn(false)}
@@ -250,7 +333,7 @@ const App: React.FC = () => {
         )}
       </main>
 
-      {/* Site Detail Modal */}
+      {/* Modals */}
       {selectedSite && (
         <SiteDetailModal 
           site={selectedSite} 
@@ -259,9 +342,15 @@ const App: React.FC = () => {
         />
       )}
 
-      {/* User Management Modal */}
       {isUserModalOpen && (
           <UserManagementModal onClose={() => setIsUserModalOpen(false)} />
+      )}
+
+      {isCloudModalOpen && (
+          <CloudSetupModal 
+            onClose={() => setIsCloudModalOpen(false)} 
+            onConnected={handleCloudConnected}
+          />
       )}
     </div>
   );
