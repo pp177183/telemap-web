@@ -5,7 +5,7 @@ let genAI: GoogleGenAI | null = null;
 
 const getGenAI = (): GoogleGenAI => {
   if (!genAI) {
-    const apiKey = 'AIzaSyCov2ZJknbYYOlN8tXq24btr_TZK991QGg';
+    const apiKey = process.env.API_KEY || '';
     if (!apiKey) {
       console.warn("API_KEY not found in environment variables");
     }

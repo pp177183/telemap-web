@@ -4,9 +4,10 @@ import { Inventory } from './components/Inventory';
 import { AIDiscovery } from './components/AIDiscovery';
 import { SiteDetailModal } from './components/SiteDetailModal';
 import { AnalyticsDashboard } from './components/AnalyticsDashboard';
+import { UserManagementModal } from './components/UserManagementModal';
 import { TelecomSite, ViewMode } from './types';
 import { MOCK_SITES, MOCK_SECONDARY_SITES } from './constants';
-import { LayoutGrid, Globe, LogOut, Radio, BarChart3, Network, Zap } from 'lucide-react';
+import { LayoutGrid, Globe, LogOut, Radio, BarChart3, Network, Zap, Users } from 'lucide-react';
 
 const App: React.FC = () => {
   // --- STATE INITIALIZATION WITH PERSISTENCE ---
@@ -19,6 +20,7 @@ const App: React.FC = () => {
 
   const [viewMode, setViewMode] = useState<ViewMode>('INVENTORY');
   const [selectedSite, setSelectedSite] = useState<TelecomSite | null>(null);
+  const [isUserModalOpen, setIsUserModalOpen] = useState(false);
   
   // 2. Sites Persistence
   const [sites, setSites] = useState<TelecomSite[]>(() => {
@@ -115,8 +117,8 @@ const App: React.FC = () => {
     <div className="min-h-screen bg-slate-50 flex flex-col">
       {/* Navbar */}
       <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex justify-between items-center">
-          <div className="flex items-center gap-3 shrink-0">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex justify-between items-center overflow-x-auto">
+          <div className="flex items-center gap-3 shrink-0 mr-8">
             <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-200">
               <Radio className="w-6 h-6 text-white" />
             </div>
@@ -127,13 +129,13 @@ const App: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-4">
-            <nav className="hidden xl:flex items-center gap-3">
+            <nav className="flex items-center gap-2">
               <button
                 onClick={() => setViewMode('INVENTORY')}
                 className={getNavBtnClass('INVENTORY', 'bg-indigo-600 shadow-indigo-200')}
               >
                 <LayoutGrid className="w-4 h-4" />
-                Inventory
+                <span className="hidden xl:inline">Inventory</span>
               </button>
               
               <button
@@ -141,7 +143,7 @@ const App: React.FC = () => {
                 className={getNavBtnClass('SECONDARY_NODES', 'bg-violet-600 shadow-violet-200')}
               >
                 <Network className="w-4 h-4" />
-                Nodos Secundarios
+                <span className="hidden xl:inline">Nodos Sec.</span>
               </button>
 
               <button
@@ -149,7 +151,7 @@ const App: React.FC = () => {
                 className={getNavBtnClass('TELE_POWER_220V', 'bg-amber-500 shadow-amber-200')}
               >
                 <Zap className="w-4 h-4" />
-                Tele-alimentación 220 V
+                <span className="hidden xl:inline">Power 220V</span>
               </button>
 
               <button
@@ -157,93 +159,94 @@ const App: React.FC = () => {
                 className={getNavBtnClass('ANALYTICS', 'bg-emerald-600 shadow-emerald-200')}
               >
                 <BarChart3 className="w-4 h-4" />
-                Analytics
+                <span className="hidden xl:inline">Analytics</span>
               </button>
+
               <button
                 onClick={() => setViewMode('DISCOVERY')}
                 className={getNavBtnClass('DISCOVERY', 'bg-blue-600 shadow-blue-200')}
               >
                 <Globe className="w-4 h-4" />
-                AI Discovery
+                <span className="hidden xl:inline">AI Discovery</span>
+              </button>
+
+              {/* Botón de Gestión de Usuarios */}
+              <button
+                onClick={() => setIsUserModalOpen(true)}
+                className="px-4 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-2 border shadow-sm duration-200 bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+                title="Gestión de Usuarios"
+              >
+                <Users className="w-4 h-4" />
+                <span className="hidden 2xl:inline">Usuarios</span>
               </button>
             </nav>
 
-            <div className="h-8 w-px bg-slate-200 hidden xl:block mx-2"></div>
+            <div className="h-8 w-px bg-slate-200 mx-2 hidden sm:block"></div>
 
             <button 
               onClick={() => setIsLoggedIn(false)}
-              className="group flex items-center gap-2 px-3 py-2 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 transition-all border border-transparent hover:border-red-100"
-              title="Logout"
+              className="p-2.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-colors"
+              title="Cerrar Sesión"
             >
-              <LogOut className="w-5 h-5 transition-transform group-hover:-translate-x-0.5" />
-              <span className="hidden lg:inline text-sm font-medium">Salir</span>
+              <LogOut className="w-5 h-5" />
             </button>
           </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+      <main className="flex-1 max-w-7xl mx-auto w-full p-4 sm:p-6 lg:p-8">
         {viewMode === 'INVENTORY' && (
-          <div className="space-y-6 animate-fade-in">
-             <div className="flex justify-between items-end border-b border-slate-200 pb-4">
-                <div>
-                  <h2 className="text-3xl font-bold text-slate-900">Site Inventory</h2>
-                  <p className="text-slate-600 mt-1">Manage and monitor active telecommunication nodes.</p>
-                </div>
-             </div>
-             <Inventory 
-               sites={sites} 
-               onSiteSelect={setSelectedSite} 
-               onClearAll={handleClearAll}
-               onImport={handleImportSites}
-             />
-          </div>
+            <Inventory 
+                sites={sites} 
+                onSiteSelect={setSelectedSite} 
+                onClearAll={handleClearAll}
+                onImport={handleImportSites}
+            />
         )}
 
         {viewMode === 'SECONDARY_NODES' && (
-          <div className="space-y-6 animate-fade-in">
-             <div className="flex justify-between items-end border-b border-slate-200 pb-4">
-                <div>
-                  <h2 className="text-3xl font-bold text-slate-900 text-violet-900">Nodos Secundarios</h2>
-                  <p className="text-slate-600 mt-1">Gestión de micro-celdas, repetidores y equipamiento auxiliar.</p>
+            <div className="space-y-4">
+                <div className="bg-violet-50 p-4 rounded-xl border border-violet-100 flex items-center gap-3 text-violet-800">
+                    <Network className="w-6 h-6" />
+                    <div>
+                        <h2 className="font-bold text-lg">Inventario de Nodos Secundarios</h2>
+                        <p className="text-sm opacity-80">Gestión de repetidores, microcells y equipamiento auxiliar.</p>
+                    </div>
                 </div>
-             </div>
-             <Inventory 
-               sites={secondarySites} 
-               onSiteSelect={setSelectedSite} 
-               onClearAll={handleClearAll}
-               onImport={handleImportSites}
-             />
-          </div>
+                <Inventory 
+                    sites={secondarySites} 
+                    onSiteSelect={setSelectedSite} 
+                    onClearAll={handleClearAll}
+                    onImport={handleImportSites}
+                />
+            </div>
         )}
 
         {viewMode === 'TELE_POWER_220V' && (
-          <div className="space-y-6 animate-fade-in">
-             <div className="flex justify-between items-end border-b border-slate-200 pb-4">
-                <div>
-                  <h2 className="text-3xl font-bold text-slate-900 flex items-center gap-3">
-                      <div className="bg-amber-100 p-2 rounded-lg"><Zap className="w-8 h-8 text-amber-600" /></div>
-                      Tele-alimentación 220 V
-                  </h2>
-                  <p className="text-slate-600 mt-1">Gestión completa de suministro eléctrico (Todos los emplazamientos).</p>
+             <div className="space-y-4">
+                <div className="bg-amber-50 p-4 rounded-xl border border-amber-100 flex items-center gap-3 text-amber-800">
+                    <Zap className="w-6 h-6" />
+                    <div>
+                        <h2 className="font-bold text-lg">Suministros 220V</h2>
+                        <p className="text-sm opacity-80">Emplazamientos filtrados por tipo de alimentación 220V.</p>
+                    </div>
                 </div>
-             </div>
-             <Inventory 
-               sites={sites} 
-               onSiteSelect={setSelectedSite} 
-               onClearAll={handleClearAll}
-               onImport={handleImportSites}
-             />
-          </div>
+                <Inventory 
+                    sites={sites.filter(s => s.powerType === '220V')} 
+                    onSiteSelect={setSelectedSite} 
+                    onClearAll={() => {}} // Disabled for filtered view
+                    onImport={() => {}} // Disabled for filtered view
+                />
+            </div>
         )}
 
         {viewMode === 'ANALYTICS' && (
-          <AnalyticsDashboard sites={sites} />
+            <AnalyticsDashboard sites={[...sites, ...secondarySites]} />
         )}
 
         {viewMode === 'DISCOVERY' && (
-          <AIDiscovery />
+            <AIDiscovery />
         )}
       </main>
 
@@ -251,9 +254,14 @@ const App: React.FC = () => {
       {selectedSite && (
         <SiteDetailModal 
           site={selectedSite} 
-          onClose={() => setSelectedSite(null)}
+          onClose={() => setSelectedSite(null)} 
           onUpdate={handleUpdateSite}
         />
+      )}
+
+      {/* User Management Modal */}
+      {isUserModalOpen && (
+          <UserManagementModal onClose={() => setIsUserModalOpen(false)} />
       )}
     </div>
   );

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Lock, Radio, ArrowRight, AlertCircle, UserCheck } from 'lucide-react';
+import { Lock, Radio, ArrowRight, AlertCircle } from 'lucide-react';
 
 interface LoginProps {
   onLogin: () => void;
@@ -12,17 +12,34 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (username === 'admin' && password === 'admin') {
+    
+    // Get users from storage or use default
+    const storedUsers = localStorage.getItem('tm_users');
+    let validUsers = [];
+    
+    if (storedUsers) {
+        try {
+            validUsers = JSON.parse(storedUsers);
+        } catch (e) {
+            validUsers = [{ u: 'admin', p: 'admin' }];
+        }
+    } else {
+        validUsers = [{ u: 'admin', p: 'admin' }];
+    }
+
+    // Ensure it's an array
+    if (!Array.isArray(validUsers)) validUsers = [{ u: 'admin', p: 'admin' }];
+
+    // Check credentials
+    const isValid = validUsers.some((user: any) => 
+        user.u.toLowerCase() === username.toLowerCase() && user.p === password
+    );
+
+    if (isValid) {
       onLogin();
     } else {
-      setError('Credenciales incorrectas.');
+      setError('Usuario o contraseña incorrectos.');
     }
-  };
-
-  const handleDemoLogin = () => {
-      setUsername('admin');
-      setPassword('admin');
-      onLogin();
   };
 
   return (
@@ -51,7 +68,7 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               className="w-full px-4 py-2.5 rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all text-slate-900"
-              placeholder="admin"
+              placeholder="Introduce tu usuario"
             />
           </div>
 
@@ -69,26 +86,14 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 pt-2">
-            <button
-                type="button"
-                onClick={handleDemoLogin}
-                className="px-4 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium rounded-lg transition-colors flex items-center justify-center gap-2 text-sm"
-            >
-                <UserCheck className="w-4 h-4" />
-                Acceso Rápido
-            </button>
+          <div className="pt-2">
             <button
                 type="submit"
-                className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg transition-colors flex items-center justify-center gap-2 text-sm"
+                className="w-full px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg transition-colors flex items-center justify-center gap-2 text-sm shadow-md shadow-indigo-200"
             >
                 Entrar
                 <ArrowRight className="w-4 h-4" />
             </button>
-          </div>
-          
-          <div className="text-center pt-2">
-            <span className="text-xs text-slate-400">Credenciales Demo: admin / admin</span>
           </div>
         </form>
         
